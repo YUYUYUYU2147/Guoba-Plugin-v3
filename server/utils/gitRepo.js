@@ -286,6 +286,27 @@ export async function fastForward(dir, upstream, opts = {}) {
   return runGit(['merge', '--ff-only', upstream], {cwd: dir, timeout: 60000, onLine: opts.onLine, onSpawn: opts.onSpawn})
 }
 
+/**
+ * 合并上游（等价 `git fetch` 后的 `git merge <upstream>`）。
+ *
+ * 和 fastForward 的区别：历史分叉（本地有未推送的提交）时不再直接失败，而是按普通
+ * merge 走 —— 能快进就快进，分叉就生成一个 merge commit，把上游改动合进来。只有真正
+ * 改到同一处（文本冲突）才会失败，届时由调用方 `git merge --abort` 收尾。
+ *
+ * fetch 已经在更新流程里单独做过，这里只负责 merge，避免 `git pull` 把两件事混在一起
+ * 不好控制超时与日志。
+ */
+export async function mergeUpstream(dir, upstream, opts = {}) {
+  const res = await runGit(['merge', '--no-edit', upstream], {
+    cwd: dir, timeout: 60000, onLine: opts.onLine, onSpawn: opts.onSpawn,
+  })
+  if (!res.ok) {
+    // 冲突会把仓库留在中间态，必须 abort，否则下次任何 git 操作都报「merge 未完成」
+    await runGit(['merge', '--abort'], {cwd: dir, timeout: 30000}).catch(() => {})
+  }
+  return res
+}
+
 /** 丢弃本地改动，硬对齐上游（强制更新用，会丢东西） */
 export async function resetToUpstream(dir, upstream, opts = {}) {
   return runGit(['reset', '--hard', upstream], {cwd: dir, timeout: 60000, onLine: opts.onLine, onSpawn: opts.onSpawn})

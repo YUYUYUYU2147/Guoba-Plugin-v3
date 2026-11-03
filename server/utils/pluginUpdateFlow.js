@@ -1,6 +1,6 @@
 import path from 'node:path'
 import {
-  cleanUntracked, commitsBetween, fastForward, fetchRepo, firstLine, readRepoInfo,
+  cleanUntracked, commitsBetween, fetchRepo, firstLine, mergeUpstream, readRepoInfo,
   resetToUpstream, runGit, stashPop, stashPush,
 } from './gitRepo.js'
 
@@ -79,16 +79,17 @@ export async function updateRepo(dir, {mode = 'safe', log = () => {}, onSpawn} =
     }
   }
 
+  // 默认走普通 merge（git merge <upstream>），不再用 --ff-only：
+  // 本地有未推送提交时也能把上游合进来（生成 merge commit），避免每次更新都因「历史分叉」失败。
   const advance = mode === 'force'
     ? await discardLocal(dir, info.upstream, {onSpawn, log})
-    : await fastForward(dir, info.upstream, {onSpawn, onLine: (l) => log(`  ${l}`, 'cmd')})
+    : await mergeUpstream(dir, info.upstream, {onSpawn, onLine: (l) => log(`  ${l}`, 'cmd')})
   if (!advance.ok) {
-    // 快进不了基本只有一个原因：本地有没推上去的提交，历史分叉了
-    let reason = info.ahead > 0
-      ? `本地有 ${info.ahead} 个未推送的提交，没法快进（要么先推上去，要么用强制更新丢弃）`
-      : firstLine(advance.stderr) || `git 退出码 ${advance.code}`
+    // 普通 merge 只在真正文本冲突时失败（已自动 merge --abort，仓库不会停在半途）
+    let reason = /CONFLICT|Automatic merge failed/i.test(String(advance.stdout + advance.stderr))
+      ? '本地与上游改了同一处代码，自动合并冲突（已回滚，仓库未变动）；请手动解决或改用「强制更新」'
+      : (firstLine(advance.stderr) || `git merge 退出码 ${advance.code}`)
     log(`更新失败 —— ${reason}`, 'error')
-    if (/not uptodate|Cannot merge/i.test(String(advance.stderr))) reason += "；该文件在工作区被改过，上游同名提交也改了它，建议改用「强制更新」"
     if (mode !== 'force' && info.untracked.length > 0) {
       // 未跟踪文件挡路时 git 只说 would be overwritten，看不出是哪几个文件，这里点一下
       reason += '；本地还有 ' + info.untracked.length + ' 个未跟踪文件，可能挡住了更新，可改用「强制更新」'
