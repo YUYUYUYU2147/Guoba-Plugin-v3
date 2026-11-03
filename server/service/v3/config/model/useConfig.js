@@ -582,14 +582,100 @@ const baseConfig = {
   ],
 }
 
+/**
+ * 一个功能归属的「插件」标识。
+ *
+ * 很多插件（如 Mys-plugin 里的各游戏模块）把 name 写成 `[ZZZero/role.js]绝区零角色查询`：
+ * 括号里 `ZZZero/…` 才是用户眼里的「插件」，而 loader 的 key 都是 `Mys-plugin`。
+ * 所以优先取 name 的方括号前缀，取不到再退回文件名里的目录。
+ */
+export function pluginKeyOf(item) {
+  const name = String(item?.name || '')
+  const bracket = name.match(/^\[([^/\]]+)\//)
+  if (bracket) return bracket[1]
+  const key = String(item?.key || '')
+  return key.split('/')[0] || ''
+}
+
+/** 插件标识 -> 该插件下所有功能（规则类）的 name 集合 */
+export function getPluginFeatureMap() {
+  const map = new Map()
+  for (const item of loader.priority) {
+    if (!item.name) continue
+    const dir = pluginKeyOf(item)
+    if (!dir) continue
+    if (!map.has(dir)) map.set(dir, new Set())
+    map.get(dir).add(item.name)
+  }
+  return map
+}
+
+/**
+ * 把 disable/enable 里的「plugin:插件目录」展开成该目录下所有功能的 name。
+ * 这样选一个「整插件」就等于禁用/启用它的全部功能；其余单独选择的功能名原样保留。
+ */
+export function expandPluginFeatureNames(values) {
+  if (!Array.isArray(values)) return values
+  const map = getPluginFeatureMap()
+  const ret = []
+  const seen = new Set()
+  for (const value of values) {
+    // 兼容手填的插件名（如直接写 ZZZero）与「plugin:ZZZero」两种写法
+    const dir = typeof value === 'string'
+      ? (value.startsWith('plugin:') ? value.slice(7) : value)
+      : ''
+    const list = dir && map.has(dir) && !map.get(dir).has(value)
+      ? [...map.get(dir)]
+      : [value]
+    for (const item of list) {
+      if (!item || seen.has(item)) continue
+      seen.add(item)
+      ret.push(item)
+    }
+  }
+  return ret
+}
+
+/**
+ * 读取配置时，若某插件的全部功能都在名单里，就折叠成一个「plugin:插件目录」。
+ * 和 expandPluginFeatureNames 互逆，前端就能用一个标签做「整插件」开关。
+ */
+export function collapsePluginFeatureNames(values) {
+  if (!Array.isArray(values) || values.length === 0) return values
+  const map = getPluginFeatureMap()
+  const present = new Set(values)
+  const collapsedDirs = []
+  const hidden = new Set()
+  for (const [dir, names] of map) {
+    if (names.size === 0) continue
+    let all = true
+    for (const name of names) {
+      if (!present.has(name)) { all = false; break }
+    }
+    if (!all) continue
+    collapsedDirs.push(`plugin:${dir}`)
+    for (const name of names) hidden.add(name)
+  }
+  if (collapsedDirs.length === 0) return values
+  // 保留原有顺序：非整插件的条目 + 折叠出来的整插件标记
+  const ret = values.filter(value => !hidden.has(value) && !collapsedDirs.includes(value))
+  return [...collapsedDirs, ...ret]
+}
+
 const groupConfig = () => {
   const funOptions = []
+  const pluginDirs = new Set()
   const onlyReplyAtWhitelistOptions = []
   for (let item of loader.priority) {
     if (item.hasOwnProperty('name') && item.name) {
       if (!funOptions.find(i => i.value === item.name)) {
         funOptions.push({value: item.name})
       }
+    }
+    // 只有真的有功能名的插件才给「整插件」选项，避免空标记
+    if (item.name) {
+      const dir = pluginKeyOf(item)
+      if (dir) pluginDirs.add(dir)
     }
     for (let rule of item.plugin?.rule || []) {
       if (!rule?.reg || !rule?.fnc) continue
@@ -602,7 +688,13 @@ const groupConfig = () => {
       }
     }
   }
-  const funComponent = funOptions.length === 0 ? 'GTags' : 'Select'
+  // 「整插件」选项放前面：选中它就等于勾上该插件的所有功能（保存时展开）
+  const pluginFunOptions = [...pluginDirs].sort().map(dir => ({
+    label: `整插件：${dir}`,
+    value: `plugin:${dir}`,
+  }))
+  const allFunOptions = [...pluginFunOptions, ...funOptions]
+  const funComponent = allFunOptions.length === 0 ? 'GTags' : 'Select'
   const onlyReplyAtWhitelistComponent = onlyReplyAtWhitelistOptions.length === 0 ? 'GTags' : 'Select'
   const adapterGroup = [...(CfgAdapter['groupConfig'].group ?? [])]
   const onlyReplyAtWhitelistSchema = {
@@ -655,24 +747,24 @@ const groupConfig = () => {
             field: 'enable',
             label: '功能白名单',
             component: funComponent,
-            bottomHelpMessage: '配置后只有配置的功能才可以使用',
+            bottomHelpMessage: '配置后只有配置的功能才可以使用；选「整插件：xx」等于启用该插件全部功能',
             componentProps: {
               allowAdd: true,
               allowDel: true,
               mode: 'multiple',
-              options: funOptions,
+              options: allFunOptions,
             },
           },
           {
             field: 'disable',
             label: '功能黑名单',
             component: funComponent,
-            bottomHelpMessage: '配置后配置的功能将不可以使用',
+            bottomHelpMessage: '配置后配置的功能将不可以使用；选「整插件：xx」等于禁用该插件全部功能（一键）',
             componentProps: {
               allowAdd: true,
               allowDel: true,
               mode: 'multiple',
-              options: funOptions,
+              options: allFunOptions,
             },
           },
         ],

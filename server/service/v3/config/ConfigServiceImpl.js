@@ -7,7 +7,7 @@ const {GI, GID} = Guoba.createImport(import.meta.url)
 // 引入模块
 const IConfigService = await GID('#/service/interface/IConfigService.js')
 const {getConfigReader} = await GI('./utils/ConfigUtils.js')
-const {getConfigTabs, configFile, normalizeConfigData} = await GI('./model/useConfig.js')
+const {getConfigTabs, configFile, normalizeConfigData, expandPluginFeatureNames, collapsePluginFeatureNames} = await GI('./model/useConfig.js')
 
 const CfgUtilsAdapter = await (async () => {
   if (isTRSS) {
@@ -136,6 +136,13 @@ export default class ConfigServiceImpl extends IConfigService {
           if (Array.isArray(value)) {
             value = value.filter(str => str != null && str !== '')
           }
+        }
+
+        // 功能白/黑名单里的「plugin:插件目录」在保存时展开成该插件所有功能名，
+        // 这样选一个「整插件」就等于禁用/启用它的全部功能，宿主侧无需改动；
+        // 读取时再把「全部功能都在」的插件折叠回一个「整插件」标签，便于一键开关。
+        if (key === 'system.group' && (oKey === 'enable' || oKey === 'disable') && Array.isArray(value)) {
+          value = action === 'set' ? expandPluginFeatureNames(value) : collapsePluginFeatureNames(value)
         }
 
         // 黑白名单必须写成纯数字，见 needNumericFieldKey
