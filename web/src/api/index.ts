@@ -1471,6 +1471,20 @@ export interface FsDirSize {
 /** 算文件夹占用：要走完整棵子树，大目录会慢，所以只在用户点的时候调 */
 export const apiFileDirSize = (path: string) => get<FsDirSize>('/file/dir-size', { path })
 
+/** 文件写入权限：enabled=true 表示整个 Yunzai 根目录都可写 */
+export interface FileWriteAccess {
+  enabled: boolean
+  scopes: string[]
+}
+
+/** 当前写入权限（只读查询，读不到时页面按关闭显示） */
+export const apiFileWriteAccess = () =>
+  get<FileWriteAccess>('/file/write-access', undefined, { showError: false })
+
+/** 开关全盘写入权限（写回 security.fileWriteScopes，需二级密码解锁） */
+export const apiFileSetWriteAccess = (enabled: boolean) =>
+  post<FileWriteAccess>('/file/write-access', { enabled })
+
 /** 文件夹打包 zip 下载的地址，同样把 token 放 query */
 export function fileDownloadDirUrl(path: string, ticket: string) {
   const q = new URLSearchParams({ path })

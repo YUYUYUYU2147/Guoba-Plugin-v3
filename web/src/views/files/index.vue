@@ -10,6 +10,7 @@
  */
 import { computed } from 'vue'
 import { useAppStore } from '@/stores/app'
+import FileWriteAccessButton from '@/components/FileWriteAccessButton.vue'
 import FilesPcView from './components/FilesPcView.vue'
 import FilesMobileView from './components/FilesMobileView.vue'
 import FilesDialogs from './components/FilesDialogs.vue'
@@ -24,12 +25,16 @@ const { vm, uploadEl, uploadDirEl } = useFileManager()
 <template>
   <div class="g-page g-files">
     <div class="g-page-head">
-      <h2 class="g-page-title">文件管理</h2>
-      <p class="g-page-desc">
-        浏览 / 编辑 <b>Yunzai 根目录</b>下的文件，改动直接写到磁盘，请小心操作。
-        单击文件可预览，文本编辑限 2MB，二进制文件只能下载。
-        文件夹的大小要点「计算」才算，下载文件夹会打包成 zip。
-      </p>
+      <div class="g-page-head-main">
+        <h2 class="g-page-title">文件管理</h2>
+        <p class="g-page-desc">
+          浏览 / 编辑 <b>Yunzai 根目录</b>下的文件，改动直接写到磁盘，请小心操作。
+          单击文件可预览，文本编辑限 2MB，二进制文件只能下载。
+          文件夹的大小要点「计算」才算，下载文件夹会打包成 zip。
+          默认只能写入 data / logs / temp，要改插件源码点右上角「开放写入权限」。
+        </p>
+      </div>
+      <FileWriteAccessButton />
     </div>
 
     <FilesPcView
@@ -60,3 +65,17 @@ const { vm, uploadEl, uploadDirEl } = useFileManager()
     <FilesDialogs :vm="vm" />
   </div>
 </template>
+
+<style scoped>
+.g-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 14px;
+}
+
+.g-page-head-main {
+  min-width: 0;
+}
+</style>

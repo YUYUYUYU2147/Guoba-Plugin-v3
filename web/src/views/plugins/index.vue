@@ -20,6 +20,7 @@ import {
   message,
 } from 'ant-design-vue'
 import GIcon from '@/components/GIcon.vue'
+import FileWriteAccessButton from '@/components/FileWriteAccessButton.vue'
 import PluginIcon from './components/PluginIcon.vue'
 import UpdatePanel from './components/UpdatePanel.vue'
 import GitLogModal from './components/GitLogModal.vue'
@@ -287,12 +288,15 @@ onMounted(() => {
 <template>
   <div class="g-page">
     <div class="g-page-head">
-      <h2 class="g-page-title">插件管理</h2>
-      <p class="g-page-desc">
-        <template v-if="filter === 'uninstalled' && !marketLoaded">正在联网获取插件列表…</template>
-        <template v-else-if="filter === 'uninstalled'">未安装 {{ counts.uninstalled }} 个，已安装 {{ counts.installed }} 个<template v-if="updatable.length">，{{ updatable.length }} 个有更新</template>。</template>
-        <template v-else>已安装 {{ counts.installed }} 个，其中 {{ counts.configurable }} 个支持锅巴配置<template v-if="updatable.length">，{{ updatable.length }} 个有更新</template>。</template>
-      </p>
+      <div class="g-page-head-main">
+        <h2 class="g-page-title">插件管理</h2>
+        <p class="g-page-desc">
+          <template v-if="filter === 'uninstalled' && !marketLoaded">正在联网获取插件列表…</template>
+          <template v-else-if="filter === 'uninstalled'">未安装 {{ counts.uninstalled }} 个，已安装 {{ counts.installed }} 个<template v-if="updatable.length">，{{ updatable.length }} 个有更新</template>。</template>
+          <template v-else>已安装 {{ counts.installed }} 个，其中 {{ counts.configurable }} 个支持锅巴配置<template v-if="updatable.length">，{{ updatable.length }} 个有更新</template>。</template>
+        </p>
+      </div>
+      <FileWriteAccessButton />
     </div>
 
     <div class="g-toolbar">
@@ -588,7 +592,15 @@ onMounted(() => {
   text-overflow: ellipsis;
 }
 .g-page-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
   margin-bottom: 14px;
+}
+
+.g-page-head-main {
+  min-width: 0;
 }
 
 .g-toolbar {

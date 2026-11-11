@@ -31,6 +31,8 @@ export class FileController extends ApiController {
     this.get('/download', this.download)
     this.get('/dir-size', this.dirSize)
     this.get('/download-dir', this.downloadDir)
+    this.get('/write-access', this.writeAccess)
+    this.post('/write-access', this.setWriteAccess)
   }
 
   /** 列目录 */
@@ -140,6 +142,24 @@ export class FileController extends ApiController {
   /** 算文件夹占用（页面上点一下才算，慢是正常的） */
   async dirSize(req) {
     return Result.ok(await this.fileService.dirSize(req.query?.path))
+  }
+
+  /** 当前写入权限：默认 data / logs / temp，开了按钮就是整个 Yunzai 根目录 */
+  async writeAccess() {
+    return Result.ok(this.fileService.writeAccess())
+  }
+
+  /**
+   * 开关全盘写入权限。
+   *
+   * 这条路由在 /api/file 下，二级密码拦截器会先挡一道，等于放开写入要先解锁。
+   */
+  async setWriteAccess(req) {
+    const enabled = req.body?.enabled === true
+    return Result.ok(
+      this.fileService.setWriteAccess(enabled),
+      enabled ? '已开放写入权限' : '已关闭写入权限',
+    )
   }
 
   /**

@@ -71,6 +71,26 @@ export default class FileService extends Service {
       .filter(Boolean)
   }
 
+  /** 当前写入权限。enabled=true 表示已放开到整个 Yunzai 根目录（scopes 含 '*'） */
+  writeAccess() {
+    const scopes = this.#writeScopes()
+    return {enabled: scopes.includes('*'), scopes}
+  }
+
+  /**
+   * 放开 / 收紧写入权限，写回 security.fileWriteScopes。
+   *
+   * 只在「整个云崽目录」和默认的 data / logs / temp 之间切换；关闭时回到默认值，
+   * 不会恢复此前手工配置的其它目录 —— 按钮语义是「回到默认」，不是「撤销上一次」。
+   */
+  setWriteAccess(enabled) {
+    const open = enabled === true
+    const scopes = open ? ['*'] : [...DEFAULT_WRITE_SCOPES]
+    cfg.set('security.fileWriteScopes', scopes)
+    logger.mark(`[Guoba] 文件管理写入权限${open ? '已放开到整个云崽目录' : '已收紧为 data / logs / temp'}`)
+    return this.writeAccess()
+  }
+
   /** 已存在路径的真实位置必须仍在根内，防止符号链接把请求带到根外 */
   #assertRealWithinRoot(abs) {
     let probe = abs

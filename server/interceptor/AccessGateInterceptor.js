@@ -10,6 +10,16 @@ import { normalizeAuthPath } from '../utils/authPath.js'
  * AccessFreezeInterceptor 统一拒绝，这里不用重复处理。
  */
 
+/**
+ * 只读状态接口：不走二级密码。
+ *
+ * 文件写入权限的开关状态要显示在插件管理页，而插件管理页本身不需要解锁；
+ * 这里如果也拦，进插件页就会被踢到锁屏页。真正的开关（POST）仍走 PROTECTED。
+ */
+const READ_ONLY_EXEMPT = [
+  /^\/api\/file\/write-access\/?$/,
+]
+
 /** 需要二级密码的功能 */
 const PROTECTED = [
   /^\/api\/file(\/|$)/,
@@ -64,6 +74,11 @@ export default class AccessGateInterceptor extends Interceptor {
       return
     }
     const path = this.#relativePath(req)
+    // 只读状态接口不要求解锁，保证插件管理页能正常显示开关状态
+    if (req.method === 'GET' && READ_ONLY_EXEMPT.some(reg => reg.test(path))) {
+      next()
+      return
+    }
     if (!PROTECTED.some(reg => reg.test(path))) {
       next()
       return
