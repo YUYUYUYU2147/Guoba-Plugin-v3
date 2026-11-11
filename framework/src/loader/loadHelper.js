@@ -1,6 +1,7 @@
 import express from 'express'
 import multer from 'multer'
 import fs from 'node:fs'
+import path from 'node:path'
 import {cfg, Constant} from '#guoba.platform'
 
 /**
@@ -13,6 +14,16 @@ export function useHelper(guobaApp) {
     // 静态资源
     app.set('views', _args.staticPath)
     app.use(_args.prefix, express.static(_args.staticPath))
+    // 前端是 history 路由（如 /custom/:id），刷新或直链时服务端没有对应文件会 404。
+    // 非静态资源、非 API 的 GET 一律回 index.html，交给前端路由处理。
+    // express 5（path-to-regexp v8）不再支持 '*' 通配，用正则匹配避免启动报错。
+    // 只接管前端自身的路由（custom/custom-page 等），插件注册的独立静态路由
+    // （如 /hoyoget-data/）由插件自己处理，不能被兜底抢走。
+    app.get(new RegExp(`^${_args.prefix}/(?:custom|custom-page|login|about|store)(?:/|$)`), (req, res, next) => {
+      const p = req.path || ''
+      if (path.extname(p)) return next()
+      res.sendFile(path.join(_args.staticPath, 'index.html'))
+    })
     app.get('/robots.txt', (req, res) => {
       res.type('text/plain').send('User-agent: *\nDisallow: /\n')
     })
